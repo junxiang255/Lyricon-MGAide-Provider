@@ -1,7 +1,42 @@
 # 词慕 · 毛怪助手歌词（Lyricon Provider for MG Aide）
 
-给 **毛怪助手（MG Aide / `com.sennagi.mgaide`）** 做的 [词慕（Lyricon）](https://github.com/tomakino/lyricon) 歌词提供器（Xposed 模块）。
-模块自带 Compose（仿 Miuix 风格）界面：首页是「状态栏歌词」开关与说明，第二页是关于与我的 GitHub 项目。
+通过 LSPosed 将毛怪助手的歌词同步到[词慕（Lyricon）](https://github.com/tomakino/lyricon)，在状态栏显示逐字歌词和翻译。
+
+**v1.1.2 已适配毛怪助手 9.0.000**，修复更新后状态栏不显示歌词的问题。
+
+**[下载最新版 APK（v1.1.2）](https://github.com/junxiang255/Lyricon-MGAide-Provider/releases/download/v1.1.2/Lyricon-MGAide-Provider-1.1.2.apk)** · [安装与升级](#安装与升级) · [更新日志](#更新日志) · [全部版本](https://github.com/junxiang255/Lyricon-MGAide-Provider/releases)
+
+## 安装与升级
+
+**从 v1.1.1 升级：** 直接覆盖安装新版 APK，然后强制停止并重新打开毛怪助手，**无需重启手机**。
+
+首次安装：
+
+1. 安装 APK，在 LSPosed 中启用「词慕 · 毛怪助手歌词」，作用域勾选毛怪助手（`com.sennagi.mgaide`）。
+2. 强制停止并重新打开毛怪助手。
+3. 打开模块首页的「状态栏歌词」开关，在词慕中选择「毛怪助手」作为歌词来源。
+4. 在毛怪助手中播放有歌词的歌曲，查看状态栏是否随进度显示歌词。
+
+## 更新日志
+
+### [v1.1.2](https://github.com/junxiang255/Lyricon-MGAide-Provider/releases/tag/v1.1.2) · 2026-12-27
+
+- 适配毛怪助手 9.0.000 的播放和歌词数据结构，恢复歌曲信息、逐行歌词和逐字时间轴的读取。
+- 根据字段和返回类型识别播放对象，不再依赖固定类名，同时保留旧版读取方式。
+- 词慕连接就绪后补发当前歌曲、歌词和播放进度，避免首次连接时漏掉歌词。
+
+已在 Android 16、毛怪助手 9.0.000、词慕 1.0.20 上实测，确认状态栏歌词显示正常，播放、暂停和切歌均能同步。
+
+### [v1.1.1](https://github.com/junxiang255/Lyricon-MGAide-Provider/releases/tag/v1.1.1) · 2026-10-30
+
+- 关于页新增本仓库入口，其他项目仅展示 3 个非 fork 仓库。
+- 修复信息行标题与内容重叠的问题。
+
+### [v1.1.0](https://github.com/junxiang255/Lyricon-MGAide-Provider/releases/tag/v1.1.0) · 2026-10-30
+
+- 支持逐句歌词、逐字歌词和翻译，状态栏歌词随播放进度滚动。
+
+## 项目信息
 
 - 作者：**junxiang255**（<https://github.com/junxiang255>）
 - 参考实现：<https://github.com/tomakino/LyricProvider>
@@ -124,15 +159,7 @@ gradle assembleDebug
 # 产物：app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 使用
-
-1. 安装 `app-debug.apk`。
-2. LSPosed → 模块 → 启用「词慕 · 毛怪助手歌词」，作用域勾选 **MG Aide**（`com.sennagi.mgaide`）。
-3. 强制停止并重开毛怪助手。
-4. 打开本模块 App，在首页打开 / 关闭「状态栏歌词」。
-5. 在词慕里把歌词来源选为「毛怪助手」，播放歌曲即可看到状态栏逐字歌词。
-
-## 已验证（PME110 / ColorOS, LSPosed 2.1.0）
+## 旧版验证日志（PME110 / ColorOS, LSPosed 2.1.0）
 
 ```
 [MGLyricProvider] runtime started, enabled=true
