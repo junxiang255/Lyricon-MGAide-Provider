@@ -18,11 +18,18 @@ object ProviderBridge {
     private var lastPlaying: Boolean? = null
     private var lastPosition: Long = Long.MIN_VALUE
     private var lastRegisterAttemptAt = 0L
+    private var lastActive = false
 
     @Synchronized
     fun ensure(context: Context): LyriconProvider? {
         provider?.let { p ->
-            if (!runCatching { p.service.isActive }.getOrDefault(false)) {
+            val active = runCatching { p.service.isActive }.getOrDefault(false)
+            if (active != lastActive) {
+                lastActive = active
+                MLog.i("Lyricon active=$active")
+                if (active) lastSongKey = null // 连接就绪后补发一次完整状态
+            }
+            if (!active) {
                 val now = System.currentTimeMillis()
                 if (now - lastRegisterAttemptAt > 5_000L) {
                     lastRegisterAttemptAt = now
@@ -64,7 +71,9 @@ object ProviderBridge {
 
         if (song.key != lastSongKey) {
             runCatching { player.setSong(song.toModel()) }
-                .onFailure { MLog.e("setSong failed", it) }
+                .onFailure { MLog.e("setSong failed", it); return }
+            MLog.i("sent: title=${song.title.isNotBlank()}, lines=${song.lines.size}, " +
+                "words=${song.lines.sumOf { it.words.size }}, playing=${snapshot.playing}")
             lastSongKey = song.key
             lastPlaying = null
             lastPosition = Long.MIN_VALUE

@@ -34,25 +34,23 @@ data class WSnapshot(
 )
 
 /**
- * 从毛怪助手的 MusicViewModel 读取播放状态。
- *
- * 目标类 `com.sennagiapp.mgaide.viewmodel.MusicViewModel` 未被混淆，公开的
- * StateFlow 字段名（currentSong / progress / lyricsLines / isPlaying）保持原样，
- * 因此这里用反射读取即可。
+ * 9.x 的播放状态和歌词分属两个对象，旧版则在同一个 MusicViewModel 中。
  */
 object MusicState {
 
     private val fieldCache = ConcurrentHashMap<Class<*>, ConcurrentHashMap<String, Field>>()
     private val methodCache = ConcurrentHashMap<Class<*>, ConcurrentHashMap<String, Method>>()
 
-    @Volatile
-    private var vmRef: WeakReference<Any>? = null
+    private class Source(val ref: WeakReference<Any>, val nested: Boolean)
 
-    fun capture(vm: Any) {
-        vmRef = WeakReference(vm)
+    @Volatile
+    private var source: Source? = null
+
+    fun capture(vm: Any, nested: Boolean) {
+        source = Source(WeakReference(vm), nested)
     }
 
-    fun isReady(): Boolean = vmRef?.get() != null
+    fun isReady(): Boolean = source?.ref?.get() != null
 
     private fun field(cls: Class<*>, name: String): Field? {
         val map = fieldCache.getOrPut(cls) { ConcurrentHashMap() }
@@ -77,18 +75,18 @@ object MusicState {
     /** 读取 StateFlow 的当前值 */
     private fun flowValue(vm: Any, name: String): Any? {
         val flow = readField(vm, name) ?: return null
-        val getter = runCatching {
-            flow.javaClass.methods.first { it.name == "getValue" && it.parameterCount == 0 }
-        }.getOrNull() ?: return null
+        val getter = method(flow.javaClass, "getValue") ?: return null
         return runCatching { getter.invoke(flow) }.getOrNull()
     }
 
     fun snapshot(): WSnapshot? {
-        val vm = vmRef?.get() ?: return null
+        val current = source ?: return null
+        val vm = current.ref.get() ?: return null
         val item = flowValue(vm, "currentSong")
         val playing = flowValue(vm, "isPlaying") as? Boolean ?: false
         val position = (flowValue(vm, "progress") as? Number)?.toLong() ?: 0L
-        val rawLines = flowValue(vm, "lyricsLines") as? List<*> ?: emptyList<Any>()
+        val owner = if (current.nested) readField(vm, "lyrics") ?: return null else vm
+        val rawLines = flowValue(owner, "lyricsLines") as? List<*> ?: emptyList<Any>()
         val vmDuration = (flowValue(vm, "duration") as? Number)?.toLong() ?: 0L
         val song = item?.let { buildSong(it, rawLines, vmDuration) }
         return WSnapshot(song, position, playing)
@@ -98,9 +96,10 @@ object MusicState {
         runCatching { method(target.javaClass, name)?.invoke(target) as? String }.getOrNull()
 
     private fun buildSong(item: Any, rawLines: List<*>, fallbackDurationMs: Long): WSong {
-        val title = callString(item, "getTitle").orEmpty()
-        val artist = callString(item, "getArtist").orEmpty()
-        val durationMs = parseDuration(callString(item, "getDuration")).takeIf { it > 0 }
+        val title = (readField(item, "title") as? String ?: callString(item, "getTitle")).orEmpty()
+        val artist = (readField(item, "artist") as? String ?: callString(item, "getArtist")).orEmpty()
+        val duration = readField(item, "duration") as? String ?: callString(item, "getDuration")
+        val durationMs = parseDuration(duration).takeIf { it > 0 }
             ?: fallbackDurationMs
         val lines = mapLines(rawLines, durationMs)
         val key = "$title\u0001$artist\u0001${lines.size}\u0001${lines.firstOrNull()?.text}\u0001${lines.lastOrNull()?.text}"

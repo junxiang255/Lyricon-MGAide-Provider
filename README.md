@@ -30,22 +30,21 @@
 
 ## 原理
 
-### 1. 数据来源：hook 目标应用的 MusicViewModel
+### 1. 数据来源：按结构定位播放对象
 
-毛怪助手的 `com.sennagiapp.mgaide.viewmodel.MusicViewModel` 未被 R8 混淆，公开的
-StateFlow 字段名保持原样，插件在 `Application.onCreate` 之后 hook 其构造器拿到实例，
-再以 200 ms 周期反射读取：
+从 9.0.000 起，原来的完整类名已不存在。模块在 Application.onCreate 后检查无参方法的返回类型，
+找到包含 `playback$delegate` 的 ViewModel，再从其返回类型中找到具有下表字段的播放类。
+只检查类型、监听构造，不主动调用宿主初始化方法。旧版仍回退到 `Constants.VM_CLASS`。
+
+每 200 ms 读取一次 StateFlow：
 
 | 字段 | 内容 |
 |:--|:--|
-| `currentSong` | `MusicItem`（`getTitle` / `getArtist` / `getDuration`） |
+| `currentSong` | 读取 `title` / `artist` / `duration`，缺失时使用旧版 getter |
 | `progress` | 播放进度（毫秒） |
 | `isPlaying` | 播放状态 |
-| `lyricsLines` | `List<ve3>`：`time`(毫秒) / `mainText` / `subText` / `words`(`List<bf3>`: `startTime`/`endTime`/`text`) |
+| `lyrics.lyricsLines` | 旧版直接取 `lyricsLines`。每行含 `time`（毫秒）、`mainText`、`subText` 和 `words`（`startTime` / `endTime` / `text`） |
 | `duration` | 时长（毫秒，作为兜底） |
-
-> 行结构与毛怪助手 `FloatingLyricsService` 内部判定当前行时一致：`line.time <= progressMs + 1000`，
-> 因此 `ve3.time` 单位确认为毫秒。
 
 ### 2. 推送：Lyricon Provider Bridge
 
@@ -99,7 +98,7 @@ mg-aide-provider/
             ├── Constants.kt        # 包名、轮询间隔、作者信息
             ├── HookEntry.kt        # IXposedHookLoadPackage 入口
             ├── MgRuntime.kt        # 装配：hook VM、轮询、推送
-            ├── MusicState.kt       # 反射读取 MusicViewModel + LRC 行映射
+            ├── MusicState.kt       # 反射读取播放状态 + LRC 行映射
             ├── ProviderBridge.kt   # 词慕 provider 创建/注册/推送/清空
             ├── MgPrefs.kt          # hook 侧读开关（ContentResolver）
             ├── ModulePrefs.kt      # 模块侧读写开关（filesDir/config.properties）
@@ -150,7 +149,7 @@ gradle assembleDebug
 
 ## 兼容性 / 已知限制
 
-- 依赖目标应用未混淆的 `MusicViewModel` / `MusicItem` 字段名；毛怪助手大版本若改名需同步改 `Constants.VM_CLASS` 与 `MusicState`。
+- 9.0.000 适配依赖字段名与返回类型结构；若后续版本继续重构，请检查 `MgRuntime.findPlayback` 和 `MusicState`。
 - 只在主进程（`com.sennagi.mgaide`）生效；播放服务与主进程同进程，后台播放时仍持续推送。
 - GitHub 列表最多 30 个仓库（API `per_page=30`），fork 会带 `fork` 标记。
 - 开关默认开启；如需默认关闭改 `ModulePrefs.isEnabled()` 的默认返回值。

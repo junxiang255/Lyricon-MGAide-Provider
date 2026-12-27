@@ -68,7 +68,7 @@ fun HomeScreen(
             RowDivider()
             InfoRow("模块版本", BuildConfig.VERSION_NAME)
             RowDivider()
-            InfoRow("歌词来源", "MusicViewModel · 逐字")
+            InfoRow("歌词来源", "毛怪助手播放状态 · 逐字")
         }
         Spacer(Modifier.height(24.dp))
     }
